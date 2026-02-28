@@ -1,0 +1,96 @@
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <EditText
+        android:id="@+id/etTask"
+        android:hint="Enter Task"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+
+    <Button
+        android:id="@+id/btnAdd"
+        android:text="Add Task"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"/>
+
+</LinearLayout>class MainActivity : AppCompatActivity() {
+
+    private lateinit var taskList: MutableList<String>
+    private lateinit var adapter: TaskAdapter
+    private lateinit var sharedPreferences: SharedPreferences
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        val etTask = findViewById<EditText>(R.id.etTask)
+        val btnAdd = findViewById<Button>(R.id.btnAdd)
+        val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
+
+        sharedPreferences = getSharedPreferences("TASKS", MODE_PRIVATE)
+        taskList = loadTasks()
+
+        adapter = TaskAdapter(taskList) { position ->
+            taskList.removeAt(position)
+            saveTasks()
+            adapter.notifyDataSetChanged()
+        }
+
+        recyclerView.layoutManager = LinearLayoutManager(this)
+        recyclerView.adapter = adapter
+
+        btnAdd.setOnClickListener {
+            val task = etTask.text.toString()
+            if (task.isNotEmpty()) {
+                taskList.add(task)
+                saveTasks()
+                adapter.notifyDataSetChanged()
+                etTask.text.clear()
+            }
+        }
+    }
+
+    private fun saveTasks() {
+        val editor = sharedPreferences.edit()
+        editor.putStringSet("task_list", taskList.toSet())
+        editor.apply()
+    }
+
+    private fun loadTasks(): MutableList<String> {
+        val set = sharedPreferences.getStringSet("task_list", emptySet())
+        return set!!.toMutableList()
+    }
+}class TaskAdapter(
+    private val taskList: MutableList<String>,
+    private val onDeleteClick: (Int) -> Unit
+) : RecyclerView.Adapter<TaskAdapter.TaskViewHolder>() {
+
+    class TaskViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val tvTask: TextView = view.findViewById(R.id.tvTask)
+        val btnDelete: ImageButton = view.findViewById(R.id.btnDelete)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TaskViewHolder {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_task, parent, false)
+        return TaskViewHolder(view)
+    }
+
+    override fun onBindViewHolder(holder: TaskViewHolder, position: Int) {
+        holder.tvTask.text = taskList[position]
+        holder.btnDelete.setOnClickListener {
+            onDeleteClick(position)
+        }
+    }
+
+    override fun getItemCount(): Int = taskList.size
+}
